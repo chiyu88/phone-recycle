@@ -1,0 +1,28 @@
+# ios-client
+ios-client/PhoneRecycle.xcodeproj/
+ios-client/PhoneRecycle/build/
+ios-client/PhoneRecycle/*.xcarchive
+ios-client/PhoneRecycle/Pods/
+
+# Android client
+android-client/app/build/
+android-client/app/release/
+android-client/app/debug/
+android-client/app/outputs/
+
+# General
+*.log
+*.tmp
+*.bak
+*.swp
+Prototype Design/
+Project Development Original Requirements Document.md
+.DS_Store
+.idea/
+.vscode/
+
+# server
+server/node_modules/
+server/dist/
+server/build/
+server/package-lock.json
