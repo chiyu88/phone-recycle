@@ -169,10 +169,78 @@ class DatabaseManager: ObservableObject {
     // MARK: - Server Sync
         
     private func syncWithServer(currentRecyclingVersion: Int, currentDisplayVersion: Int) {
-        // Run in background using Task.detached to avoid blocking the MainActor
         Task.detached(priority: .background) {
             print("🔄 Checking server for database updates...")
-            // Sync implementation remains deferred as per priority
+            do {
+                let serverVersions = try await APIService.shared.fetchVersions()
+                let serverRecyclingVersion = serverVersions["recycling"] ?? currentRecyclingVersion
+                let serverDisplayVersion = serverVersions["display"] ?? currentDisplayVersion
+                
+                var needsReload = false
+                
+                if serverRecyclingVersion > currentRecyclingVersion {
+                    print("⬇️ Downloading new recycling DB (v\(serverRecyclingVersion))...")
+                    try await self.downloadAndSwap(dbName: "recycling", newVersion: serverRecyclingVersion)
+                    needsReload = true
+                }
+                
+                if serverDisplayVersion > currentDisplayVersion {
+                    print("⬇️ Downloading new display DB (v\(serverDisplayVersion))...")
+                    try await self.downloadAndSwap(dbName: "display", newVersion: serverDisplayVersion)
+                    needsReload = true
+                }
+                
+                if needsReload {
+                    print("♻️ Reconnecting to updated databases...")
+                    await self.reconnectAndReload(newRecycling: serverRecyclingVersion, newDisplay: serverDisplayVersion)
+                } else {
+                    print("✅ Local databases are up to date.")
+                }
+                
+            } catch {
+                print("❌ Sync failed: \(error)")
+            }
+        }
+    }
+    
+    private func downloadAndSwap(dbName: String, newVersion: Int) async throws {
+        let fileManager = FileManager.default
+        guard let appSupportURL = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return }
+        
+        // Save locally incorporating the version number as requested
+        let newFileName = "\(dbName)_v\(newVersion).db"
+        let destURL = appSupportURL.appendingPathComponent(newFileName)
+        
+        // Download the unversioned file from server and save to our versioned path
+        try await APIService.shared.downloadDatabase(name: dbName, to: destURL)
+        
+        // Update local Anchor DB version tracking
+        try await self.userMessageQueue?.write { db in
+            try db.execute(sql: "UPDATE database_versions SET version_number = ? WHERE database_name = ?", arguments: [newVersion, dbName])
+        }
+    }
+    
+    private func reconnectAndReload(newRecycling: Int, newDisplay: Int) async {
+        let fileManager = FileManager.default
+        guard let appSupportURL = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return }
+        
+        do {
+            let recyclingDbName = "recycling_v\(newRecycling).db"
+            let displayDbName = "display_v\(newDisplay).db"
+            
+            // Re-establish GRDB Queues
+            self.recyclingQueue = try DatabaseQueue(path: appSupportURL.appendingPathComponent(recyclingDbName).path)
+            self.displayQueue = try DatabaseQueue(path: appSupportURL.appendingPathComponent(displayDbName).path)
+            
+            let lang = UserDefaults.standard.string(forKey: "selectedLanguage") ?? "en"
+            
+            // Reload the UI Data
+            await MainActor.run {
+                self.loadHomeData(languageCode: lang)
+            }
+            print("✅ Successfully transitioned to new databases.")
+        } catch {
+            print("❌ Failed to reconnect to new databases: \(error)")
         }
     }
 }

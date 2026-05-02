@@ -50,6 +50,8 @@ struct HomeView: View {
 // MARK: - Subviews
 
 struct HeaderView: View {
+    @State private var showingChat = false
+
     var body: some View {
         HStack {
             HStack(spacing: 12) {
@@ -65,7 +67,7 @@ struct HeaderView: View {
                     .foregroundColor(Color(hex: "176968"))
             }
             Spacer()
-            Button(action: {}) {
+            Button(action: { showingChat = true }) {
                 Image(systemName: "headphones")
                     .font(.system(size: 20))
                     .foregroundColor(Color(hex: "004444"))
@@ -85,6 +87,9 @@ struct HeaderView: View {
                 Divider().opacity(0.5)
             }
         )
+        .fullScreenCover(isPresented: $showingChat) {
+            ChatView()
+        }
     }
 }
 

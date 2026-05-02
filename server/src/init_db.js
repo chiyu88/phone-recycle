@@ -11,8 +11,15 @@ if (!fs.existsSync(dbDir)) {
   fs.mkdirSync(dbDir, { recursive: true });
 }
 
+// Clean old files
+['recycling_v1.db', 'display_v1.db', 'recycling.db', 'display.db', 'user_message.db'].forEach(file => {
+    const f = path.join(dbDir, file);
+    if (fs.existsSync(f)) fs.unlinkSync(f);
+});
+
+
 // 1. Mobile Phone Recycling Database
-const recyclingDb = new Database(path.join(dbDir, 'recycling_v1.db'));
+const recyclingDb = new Database(path.join(dbDir, 'recycling.db'));
 recyclingDb.exec(`
   CREATE TABLE IF NOT EXISTS brands (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -36,7 +43,7 @@ recyclingDb.exec(`
 console.log('✅ Mobile Phone Recycling Database initialized.');
 
 // 2. App Display Content Database
-const displayDb = new Database(path.join(dbDir, 'display_v1.db'));
+const displayDb = new Database(path.join(dbDir, 'display.db'));
 displayDb.exec(`
   CREATE TABLE IF NOT EXISTS banners (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
