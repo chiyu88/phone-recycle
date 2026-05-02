@@ -8,6 +8,10 @@ struct RecycleOrderView: View {
     @State private var trackingNumber = ""
     @State private var deviceDetails = ""
     
+    @State private var isSubmitting = false
+    @State private var showAlert = false
+    @State private var alertMessage = ""
+    
     let couriers = ["Select Courier", "FedEx Logistics", "UPS Industrial", "DHL Global Forwarding", "Private Fleet"]
     
     var body: some View {
@@ -111,16 +115,26 @@ struct RecycleOrderView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     
                     // Submit Button
-                    Button(action: {}) {
-                        Text(locManager.t("submit_shipment"))
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 64)
-                            .background(Color(hex: "004444"))
-                            .cornerRadius(12)
-                            .shadow(color: Color(hex: "004444").opacity(0.2), radius: 10, y: 5)
+                    Button(action: { submitForm() }) {
+                        if isSubmitting {
+                            ProgressView()
+                                .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 64)
+                                .background(Color(hex: "004444"))
+                                .cornerRadius(12)
+                        } else {
+                            Text(locManager.t("submit_shipment"))
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 64)
+                                .background(Color(hex: "004444"))
+                                .cornerRadius(12)
+                                .shadow(color: Color(hex: "004444").opacity(0.2), radius: 10, y: 5)
+                        }
                     }
+                    .disabled(isSubmitting)
                     .padding(.top, 8)
                     
                     // Progress Visual
@@ -134,12 +148,62 @@ struct RecycleOrderView: View {
             // Top App Bar
             OrderHeaderView()
         }
+        .alert("Order Status", isPresented: $showAlert) {
+            Button("OK", role: .cancel) {
+                if alertMessage.contains("Successfully") {
+                    // Reset form on success
+                    senderName = ""
+                    phoneNumber = ""
+                    courierCompany = "Select Courier"
+                    trackingNumber = ""
+                    deviceDetails = ""
+                }
+            }
+        } message: {
+            Text(alertMessage)
+        }
+    }
+    
+    private func submitForm() {
+        guard !senderName.isEmpty, !phoneNumber.isEmpty, courierCompany != "Select Courier", !trackingNumber.isEmpty else {
+            alertMessage = "Please fill in all required fields."
+            showAlert = true
+            return
+        }
+        
+        isSubmitting = true
+        
+        Task {
+            do {
+                if let orderId = try await APIService.shared.submitOrder(
+                    senderName: senderName,
+                    phone: phoneNumber,
+                    courier: courierCompany,
+                    tracking: trackingNumber,
+                    details: deviceDetails
+                ) {
+                    await MainActor.run {
+                        alertMessage = "Successfully submitted order ID: \(orderId.prefix(8))"
+                        showAlert = true
+                        isSubmitting = false
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    alertMessage = "Failed to submit order: \(error.localizedDescription)"
+                    showAlert = true
+                    isSubmitting = false
+                }
+            }
+        }
     }
 }
 
 // MARK: - Subviews
 
 struct OrderHeaderView: View {
+    @State private var showingChat = false
+
     var body: some View {
         HStack {
             HStack(spacing: 12) {
@@ -162,7 +226,7 @@ struct OrderHeaderView: View {
                         .font(.system(size: 20))
                         .foregroundColor(Color(hex: "004444"))
                 }
-                Button(action: {}) {
+                Button(action: { showingChat = true }) {
                     Image(systemName: "headphones")
                         .font(.system(size: 20))
                         .foregroundColor(Color(hex: "004444"))
@@ -181,6 +245,9 @@ struct OrderHeaderView: View {
                 Divider().opacity(0.5)
             }
         )
+        .fullScreenCover(isPresented: $showingChat) {
+            ChatView()
+        }
     }
 }
 
