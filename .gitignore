@@ -25,4 +25,8 @@ Project Development Original Requirements Document.md
 server/node_modules/
 server/dist/
 server/build/
-server/package-lock.json
+server/package-lock.jsonserver/db/*.db
+server/db/*.db-*
+server/public/uploads/*
+!server/public/uploads/.gitkeep
+server/.adminjs/
